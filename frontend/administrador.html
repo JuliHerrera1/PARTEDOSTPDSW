@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Inicio Administrador</title>
+    <link rel="stylesheet" href="administrador.css">
+</head>
+<body>
+    <div id="pantalla_admin">
+        <h1 id="h1_bienvenida">Bienvenido Administrador!!</h1>
+
+        <div id="menu_admin">
+            <p>Seleccione la sección a la que desea ir:</p>
+            <a href="clientes.html" class="link_pantallas">Administrar Clientes</a>
+            <a href="turnos.html" class="link_pantallas">Administar Turnos</a>
+            <a href="rutinas.html" class="link_pantallas">Administrar Rutinas</a>
+            <button id="button_mostrar_modificaciones">Modificar datos propios</button>
+        </div>
+        <div id="modificar_datos_admin" style="display: none;">
+            <h2>Modificar datos propios</h2>
+            <form id="form_admin_actualizar">
+                <label for="inputNombre">Nombre:</label>
+                <input type="text" id="inputNombre" placeholder="Ingrese nuevo nombre">
+                <button type="submit">Actualizar</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="administrador.js"></script>
+</body>
+</html>
