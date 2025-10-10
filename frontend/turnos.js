@@ -24,10 +24,13 @@ document.getElementById("crearTurno").addEventListener("submit", async function(
         alert("Complete correctamente todos los campos!!");
         return;
     }
-
-    const nuevoTurno = { dia, hora, cupos };
+    const turnoData = {dia, hora, cupos};
+    /*const nuevoTurno = { dia,
+        hora,
+        cupos,
+        estado: turnoEdicion ? turnoEdicion.estado : 'pendiente'};*/
     try{
-        let res, mensaje;
+        let res;
         if(turnoEdicion){
             res = await fetch(`http://localhost:3007/turnos/${turnoEdicion.id}`, {
             method: 'PUT',
@@ -40,23 +43,29 @@ document.getElementById("crearTurno").addEventListener("submit", async function(
             res = await fetch('http://localhost:3007/turnos', {
             method: 'POST',
             headers: {'Content-Type':'application/json'},
-            body: JSON.stringify(nuevoTurno)
+            body: JSON.stringify(turnoData)
             });
             mensaje = "Se ha creado su turno correctamente!!";
         }
         const data = await res.json();
-        alert(data.mensaje);
+        alert(data.mensaje || "Turno creado correctamente!!");
+
+        if (res.ok) {
+            alert(data.mensaje);
+        } else {
+            alert(`Error: ${data.error || data.mensaje}`);
+        }
 
         document.getElementById("dia").value = "";
         document.getElementById("hora").value = "";
         document.getElementById("cupos").value = "";
         mostrarSeccion("listado_turnos");
+        mostrarTurnos();
         }catch(err){
             alert("Error al crear el turno!!");
             console.error(err);
     }
 });
-
 
 async function mostrarTurnos(filtro="") {
     try{
@@ -68,14 +77,16 @@ async function mostrarTurnos(filtro="") {
         const tbody = document.getElementById("contenido_tabla_turnos");
         tbody.innerHTML = "";
         if(turnos.length === 0){
-            t.body.innerHTML=`<tr><td colspan="5">No hay turnos disponibles</td></tr>`;
+            tbody.innerHTML=`<tr><td colspan="5">No hay turnos disponibles</td></tr>`;
             return;
         }
         turnos.forEach(t => {
             const fila = document.createElement("tr");
+            const fecha = new Date(t.dia);
+            const fechaFormateada = fecha.toLocaleDateString('es-AR');
             fila.innerHTML = `
                 <td>${t.id}</td>
-                <td>${t.dia}</td>
+                <td>${fechaFormateada}</td>
                 <td>${t.hora}</td>
                 <td>${t.cupos}</td>
                 <td>
@@ -108,13 +119,12 @@ async function modificarTurno(id){
     try{
         const res = await fetch('http://localhost:3007/turnos');
         const turnos = await res.json();
-        const turno = turnos.find(t => t.id === id);
+        const turno = turnos.find(t => t.id == id);
         if(!turno) return alert(`No se encontró el turno con ID: ${id}`);
 
         document.getElementById("dia").value = turno.dia;
         document.getElementById("hora").value = turno.hora;
         document.getElementById("cupos").value = turno.cupos;
-
         turnoEdicion = turno;
         mostrarSeccion("form_turnos");
 
