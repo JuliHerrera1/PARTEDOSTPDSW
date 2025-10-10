@@ -1,95 +1,131 @@
 const express = require('express');
+const cors=require('cors');
 const app = express();
 const PORT = 3007;
 
+app.use(cors());
 app.use(express.json());
 app.use(express.static('frontend'));
 
-let clientes = [];
-let idCli = 1;
+const db = require('./database');
 
-// GET clientes
+//clientes:
 app.get('/clientes', (req, res) => {
-    res.json(clientes);
+    db.query('SELECT * FROM clientes', (err, results) => {
+        if (err) return res.status(500).json({ error: err.message });
+        res.json(results);
+    });
 });
 
-// POST crear cliente
 app.post('/clientes', (req, res) => {
-    const nuevoCli = { id: idCli++, ...req.body };
-    clientes.push(nuevoCli);
-    res.status(201).json({ mensaje: 'Cliente agregado correctamente!' });
+    const { nombre, apellido, fecha, email, telefono } = req.body;
+    const sql = 'INSERT INTO clientes (nombre, apellido, fecha, email, telefono) VALUES (?, ?, ?, ?, ?)';
+    db.query(sql, [nombre, apellido, fecha, email, telefono], (err, result) => {
+        if (err) return res.status(500).json({ error: err.message });
+        res.status(201).json({ mensaje: 'Cliente agregado correctamente!', id: result.insertId });
+    });
 });
 
-// PUT modificar cliente
 app.put('/clientes/:id', (req, res) => {
-    const id = parseInt(req.params.id);
-    const pos = clientes.findIndex(c => c.id === id);
-    if (pos === -1) return res.status(404).json({ mensaje: 'Cliente no encontrado!' });
-    clientes[pos] = { ...clientes[pos], ...req.body };
-    res.json({ mensaje: 'Cliente actualizado correctamente!' });
-});
+    const id = req.params.id;
+    const { nombre, apellido, fecha, email, telefono } = req.body;
+    //console.log("PUT recibido:", { id, nombre, apellido, fecha, email, telefono });
+    const fechaSQL = fecha ? fecha.split('T')[0] : null;
+    //console.log("Actualizando cliente:", id, req.body);
+    const sql ='UPDATE clientes SET nombre=?, apellido=?, fecha=?, email=?, telefono=? WHERE id=?';
+    //console.log("Ejecutando query:", sql, "con valores:", valores);
+    db.query(sql, [nombre, apellido, fechaSQL, email, telefono, id], (err, result) => {
+        if (err) {
+            //console.error("Error en UPDATE:", err.message);
+            return res.status(500).json({ error: err.message });}
 
-// DELETE cliente
+        if (result.affectedRows === 0) {
+            //console.warn("Cliente no encontrado:", id);
+            return res.status(404).json({ mensaje: 'Cliente no encontrado!' })};
+        res.json({ mensaje: 'Cliente actualizado correctamente!' });
+    });
+});
+//console los dejo comentados para poder ver los errores y ver en que parte se nos estab rompiendd
+
 app.delete('/clientes/:id', (req, res) => {
-    const id = parseInt(req.params.id);
-    clientes = clientes.filter(c => c.id !== id);
-    res.json({ mensaje: 'Cliente eliminado correctamente!' });
+    const id = req.params.id;
+    const sql = 'DELETE FROM clientes WHERE id=?';
+    db.query(sql, [id], (err, result) => {
+        if (err) return res.status(500).json({ error: err.message });
+        res.json({ mensaje: 'Cliente eliminado correctamente!' });
+    });
 });
 
-app.listen(PORT, () => {
-    console.log(`Servidor escuchando en http://localhost:${PORT}`);
+//rutinas:
+app.get('/rutinas', (req, res) => {
+    const sql = 'SELECT * FROM rutinas';
+    db.query(sql, (err, results) => {
+        if (err) return res.status(500).json({ error: err.message });
+        res.json(results);
+    });
 });
 
-let turnos=[];
-let idTur = 1;
+//ejercicios de rutis:
+app.get('/rutinas/:id/ejercicios', (req, res) => {
+    const idRutina = req.params.id;
+    const sql = 'SELECT * FROM ejercicios WHERE rutinaId = ?';
+    db.query(sql, [idRutina], (err, results) => {
+        if (err) return res.status(500).json({ error: err.message });
+        res.json(results);
+    });
+});
 
-app.get('/turnos',(req,res)=>{
-    res.json(turnos);
+//asignamos rutinas a clis:
+app.put('/clientes/:id/rutina', (req, res) => {
+    const idCli = req.params.id;
+    const { idRutina } = req.body;
+    const sql = 'UPDATE clientes SET rutinaId=? WHERE id=?';
+    db.query(sql, [idRutina, idCli], (err, result) => {
+        if (err) return res.status(500).json({ error: err.message });
+        if (result.affectedRows === 0) return res.status(404).json({ mensaje: 'Cliente no encontrado!' });
+        res.json({ mensaje: 'Rutina asignada correctamente!' });
+    });
+});
+
+//turnos:
+app.get('/turnos', (req,res)=>{
+    const sql = 'SELECT * FROM turnos';
+    db.query(sql, (err, results)=>{
+        if(err) return res.status(500).json({error: err.message});
+        res.json(results);
+    });
 });
 
 app.post('/turnos', (req,res)=>{
-    const nuevoTur = {id: idTur++, ...req.body};
-    turnos.push(nuevoTur);
-    res.status(201).json({mensaje:'Se ha creado su turno correctamente!!'});
+    const { cliente_id, rutina_id, dia, hora, cupos, estado } = req.body;
+    const sql = 'INSERT INTO turnos (cliente_id, rutina_id, dia, hora, cupos, estado) VALUES (?,?,?,?,?,?)';
+    db.query(sql, [cliente_id, rutina_id, dia, hora, cupos, estado || 'pendiente'], (err,result)=>{
+        if(err) return res.status(500).json({error: err.message});
+        res.status(201).json({mensaje:'Turno creado correctamente', id: result.insertId});
+    });
 });
 
-app.put('/turnos/:id',(req,res)=>{
-    const id = parseInt(req.params.id);
-    const posTur = turnos.findIndex(t => t.id === id);
-    if (posTur === -1)  return res.status(404).json({mensaje: 'No se encontró el turno ingresado!!'});
-    turnos[posTur]={...turnos[posTur], ...req.body};
-    res.json({mensaje: 'El turno se ha actualizado correctamente!! '});
+app.put('/turnos/:id', (req,res)=>{
+    const id = req.params.id;
+    const { cliente_id, rutina_id, dia, hora, cupos, estado } = req.body;
+    const sql = 'UPDATE turnos SET cliente_id=?, rutina_id=?, dia=?, hora=?, cupos=?, estado=? WHERE id=?';
+    db.query(sql, [cliente_id, rutina_id, dia, hora, cupos, estado, id], (err,result)=>{
+        if(err) return res.status(500).json({error: err.message});
+        if(result.affectedRows===0) return res.status(404).json({mensaje:'Turno no encontrado'});
+        res.json({mensaje:'Turno actualizado correctamente'});
+    });
 });
 
-app.delete('/turnos/:id',(req,res)=>{
-    const id = parseInt(req.params.id);
-    turnos = turnos.filter(t => t.id !== id);
-    res.json({mensaje:'El turno ha sido eliminado correctamente', turnos: turnos});
+app.delete('/turnos/:id', (req,res)=>{
+    const id = req.params.id;
+    const sql = 'DELETE FROM turnos WHERE id=?';
+    db.query(sql,[id],(err,result)=>{
+        if(err) return res.status(500).json({error: err.message});
+        res.json({mensaje:'Turno eliminado correctamente'});
+    });
 });
 
-let rutinas = [{id:1, nombre: "Principiantes", nivel: "Basico", descripcion:"Rutina inicial para comenzar", ejercicios: [
-        {id:1, nombre: "Sentadillas", repeticiones:"4x8",tipo:"piernas"}, 
-        {id:2, nombre: "flexiones", repeticiones:"4x8",tipo:"pecho"},
-        {id:3, nombre: "Abdominales", repeticiones:"4x8",tipo:"core"}]},
-    {id:2, nombre: "Intermedios", nivel: "Medio", descripcion:"Rutina para nivel medio", ejercicios:[
-        {id:4, nombre: "Press banca", repeticiones:"4x10",tipo:"pecho"}, 
-        {id:5, nombre: "Dominadas", repeticiones:"4x10",tipo:"espalda"},
-        {id:6, nombre: "Zancadas", repeticiones:"4x10",tipo:"piernas"}]},
-    {id:3, nombre: "Avanzados", nivel: "Alto", descripcion:"Rutina para nivel avanzado", ejercicios:[
-        {id:7, nombre: "Peso muerto", repeticiones:"4x12",tipo:"Piernas"}, 
-        {id:8, nombre: "Press militar", repeticiones:"4x12",tipo:"Hombros"},
-        {id:9, nombre: "Fondos", repeticiones:"4x12",tipo:"Triceps"}]}
-];
 
-app.get('/rutinas',(req,res)=>{
-    res.json(rutinas);
-});
-
-app.put('/clientes/:id/rutina', (req,res)=>{
-    const idCli = parseInt(req.params.id);
-    const {idRutina} = req.body;
-    const cliente = clientes.find(c => c.id == idCli);
-    if (!cliente) return res.status(404).json({mensaje: "Cliente no encontrado"});
-    cliente.rutinaId = idRutina;
-    res.json({mensaje: "Rutina asignada correctamente", cliente});
+app.listen(PORT, () => {
+    console.log(`Servidor escuchando en http://localhost:${PORT}`);
 });

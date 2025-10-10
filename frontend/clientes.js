@@ -78,7 +78,7 @@ async function mostrarClientes(filtro = "") {
             fila.innerHTML=`<td>${c.id}</td>
                             <td>${c.nombre}</td>
                             <td>${c.apellido}</td>
-                            <td>${c.fecha}</td>
+                            <td>${c.fecha ? c.fecha.split('T')[0] : ''}</td>
                             <td>${c.telefono}</td>
                             <td>${c.email}</td>
                             <td> <button onclick="modificacionesCliente(${c.id})">Actualizar</button>
@@ -117,26 +117,29 @@ async function modificacionesCliente(id) {
         alert("Error al obtener los clientes");
     return;
 }
-    const cli = clientes.find(c => c.id === id);
+    const cli = clientes.find(c => c.id == id);
     if (!cli) return alert(`No se encontró al cliente de id:  ${id}`);
     mostrarSeccion("form_modificar_cliente");
 
     // Rellenamos el formulario c datos actuales para q sepa el admin que tiene que cambiar
+    document.getElementById("editarId").value = cli.id;
     document.getElementById("editarNombre").value = cli.nombre;
     document.getElementById("editarApellido").value = cli.apellido;
-    document.getElementById("editarFecha").value = cli.fecha;
+    document.getElementById("editarFecha").value = cli.fecha ? cli.fecha.split('T')[0] : '';
     document.getElementById("editarEmail").value = cli.email;
     document.getElementById("editarTelefono").value = cli.telefono;
 
     // Guardamos los cambios q hizo el admin
     document.getElementById("editarFormulario").onsubmit = async function(e){
         e.preventDefault();
+        const id = document.getElementById("editarId").value;
+        //alert("ID del cliente a actualizar:" + id);
         const cliActualizado ={
-        nombre: document.getElementById("editarNombre").value || cli.nombre,
-        apellido: document.getElementById("editarApellido").value || cli.apellido,
-        fecha: document.getElementById("editarFecha").value || cli.fecha,
-        email: document.getElementById("editarEmail").value || cli.email,
-        telefono: document.getElementById("editarTelefono").value || cli.telefono
+        nombre: document.getElementById("editarNombre").value.trim() || cli.nombre,
+        apellido: document.getElementById("editarApellido").value.trim() || cli.apellido,
+        fecha: document.getElementById("editarFecha").value.trim() || cli.fecha,
+        email: document.getElementById("editarEmail").value.trim() || cli.email,
+        telefono: document.getElementById("editarTelefono").value.trim() || cli.telefono
         };
     try{
         const res =await fetch(`http://localhost:3007/clientes/${id}`,{
@@ -144,12 +147,18 @@ async function modificacionesCliente(id) {
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify(cliActualizado)
         });
+
+        if (!res.ok) {
+        const errData = await res.json();
+        throw new Error(errData.error || errData.mensaje);
+    }
+
         const data = await res.json();
         alert(data.mensaje);
         mostrarSeccion("listado_clientes");
         mostrarClientes();
     }catch{
-        alert("Error al actualizar el cliente");
+    alert("Error al actualizar el cliente. Mirar consola.");
     }
 }; 
     // Si el admin cancela la modificacion de los datos volvemos
