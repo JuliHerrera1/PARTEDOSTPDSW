@@ -20,37 +20,54 @@ async function mostrarRutinas(filtro="") {
     try{
         const res = await fetch('http://localhost:3007/rutinas');
         let rutinas = await res.json();
+        let rutinasFiltradas = rutinas;
+        //filtramos si es que ingresa algo
         if (filtro){
-            rutinas = rutinas.filter(r => r.nivel.toLocaleLowerCase().includes(filtro.toLocaleLowerCase()));
+            rutinasFiltradas = rutinas.filter(r => r.nivel.toLocaleLowerCase().includes(filtro.toLocaleLowerCase()));
         }
         const tbody = document.getElementById("contenido_tabla_rutinas");
         tbody.innerHTML="";
-
-        rutinas.forEach(r => {
+        for (const r of rutinasFiltradas) {
             const fila = document.createElement("tr");
-            fila.innerHTML=`<td>${r.id}</td>
-                            <td>${r.nombre}</td>
-                            <td>${r.nivel}</td>
-                            <td>${r.descripcion}</td>
-                            <td><button onclick="ObtenerEjercicios(${r.id})">Ver ejercicios</button></td>`;
+            fila.innerHTML = `
+                <td>${r.id}</td>
+                <td>${r.nombre}</td>
+                <td>${r.nivel}</td>
+                <td>${r.descripcion}</td>
+                <td><button onclick="ObtenerEjercicios(${r.id})">Ver ejercicios</button></td>`;
             tbody.appendChild(fila);
             const filaEjer = document.createElement("tr");
             filaEjer.id = `ejercicios-${r.id}`;
             filaEjer.style.display = "none";
             const celda = document.createElement("td");
             celda.colSpan=5;
-            celda.innerHTML = `<ul>${r.ejercicios.map(e=>`<li>${e.nombre} (${e.repeticiones}) [${e.tipo}]</li>`).join("")}</ul>`;
+            celda.innerHTML= `<ul id="lista-ejercicios-${r.id}"></ul>`;
             filaEjer.appendChild(celda);
             tbody.appendChild(filaEjer);
-        });
-    }catch{
+        }
+    }catch(err){
+        console.error(err);
         alert("Error al mostrar rutinas!!");
     }
 }
 
-function ObtenerEjercicios(id){
-    const fila = document.getElementById(`ejercicios-${id}`);
-    fila.style.display=fila.style.display === "none"? "table-row" : "none";
+async function ObtenerEjercicios(idRutina) {
+    const fila = document.getElementById(`ejercicios-${idRutina}`);
+    const lista = document.getElementById(`lista-ejercicios-${idRutina}`);
+
+    if (fila.style.display === "none") {
+        try {
+            const res = await fetch(`http://localhost:3007/rutinas/${idRutina}/ejercicios`);
+            const ejercicios = await res.json();
+            lista.innerHTML = ejercicios.map(e => `<li>${e.nombre} (${e.repeticiones}) [${e.tipo}]</li>`).join("");
+            fila.style.display = "table-row";
+        } catch (err) {
+            console.error(err);
+            alert("Error al obtener ejercicios!");
+        }
+    } else {
+        fila.style.display = "none";
+    }
 }
 
 document.getElementById("filtroRutina").addEventListener("input", (e)=>{
@@ -62,6 +79,7 @@ async function cargarDatos() {
         const resClientes = await fetch('http://localhost:3007/clientes');
         clientes=await resClientes.json();
         const selectCliente = document.getElementById('selectCliente');
+        selectCliente.innerHTML = '<option value="">Seleccione un cliente:</option>';
         clientes.forEach(c=>{
             const option = document.createElement('option');
             option.value = c.id;
@@ -72,6 +90,7 @@ async function cargarDatos() {
         const resRutinas = await fetch('http://localhost:3007/rutinas');
         rutina = await resRutinas.json();
         const selectRutina = document.getElementById('selectRutina');
+        selectRutina.innerHTML = '<option value="">Seleccione una Rutina:</option>';
         rutina.forEach(r=>{
             const option = document.createElement('option');
             option.value = r.id;
@@ -79,7 +98,8 @@ async function cargarDatos() {
             selectRutina.appendChild(option);
         });
         actualizarTablaClientes();
-    }catch{
+    }catch(err){
+        console.error(err);
         alert("Error al cargar cliente o rutinas");
         }
 }
@@ -105,7 +125,8 @@ document.getElementById('form_asignar').addEventListener('submit', async(e)=>{
         const cliente = clientes.find(c=>c.id == idCli);
         cliente.rutinaId = idRut;
         actualizarTablaClientes();
-    }catch{
+    }catch(err){
+        console.error(err);
         alert("Error al asignar rutina");
     }
 });
